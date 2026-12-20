@@ -6,7 +6,6 @@ import {
   equippedAmount,
   equippedItem,
   getInventory,
-  getWorkshed,
   inCasual,
   Item,
   itemAmount,
@@ -49,15 +48,14 @@ import {
   get,
   getActiveSongs,
   getSongLimit,
+  getStep,
   have,
   isSong,
   set,
   uneffect,
   unequip,
 } from "libram";
-import { asdonFualable } from "../lib";
-import { underStandard } from "../lib";
-import { step } from "grimoire-kolmafia";
+import { tryDriveAsdon, underStandard } from "../lib";
 import { toTempPref } from "../args";
 
 const aprilShieldEffects = new Map<Effect, Skill>([
@@ -90,7 +88,7 @@ function getRelevantEffects(): { [modifier: string]: Effect[] } {
   };
   const all_attributes = [] as Effect[];
 
-  if (step("questM20Necklace") === 999) {
+  if (getStep("questM20Necklace") === 999) {
     // Start considering good -combat buffs
     if (
       have($item`Clan VIP Lounge key`) &&
@@ -248,11 +246,12 @@ function haveEquipmentToCast(effect: Effect): boolean {
   return true;
 }
 
-export function applyEffects(modifier: string, other_effects: Effect[]): void {
+export function applyEffects(modifier: string, other_effects: Effect[], skipDefault = false): void {
   const relevantEffects = getRelevantEffects();
 
   const useful_effects = [...other_effects];
   for (const key in relevantEffects) {
+    if (key === "" && skipDefault) continue;
     if (key === "ML" && modifier.includes("-ML")) continue;
     if (modifier.includes(key)) {
       useful_effects.push(...relevantEffects[key].filter((e) => haveEquipmentToCast(e)));

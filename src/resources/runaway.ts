@@ -28,8 +28,7 @@ import {
   Macro,
   maxBy,
 } from "libram";
-import { acquire, asdonFualable } from "../lib";
-import { args } from "../args";
+import { acquire, asdonBanishAvailable } from "../lib";
 import { CombatResource } from "./lib";
 
 interface RunawaySource extends CombatResource {
@@ -80,19 +79,6 @@ function commaItemFinder(): Item | undefined {
     );
 
   return commaItem;
-}
-
-export function asdonBanishAvailable() {
-  if (args.debug.lastasdonbumperturn && myTurncount() - args.debug.lastasdonbumperturn > 30)
-    return false;
-  if (!asdonFualable(50)) return false;
-  // The boss bat minions are not banishable, which breaks the tracking
-  const banishes = get("banishedMonsters").split(":");
-  const bumperIndex = banishes
-    .map((string) => string.toLowerCase())
-    .indexOf("spring-loaded front bumper");
-  if (bumperIndex === -1) return true;
-  return myTurncount() - parseInt(banishes[bumperIndex + 1]) > 30;
 }
 
 export function getRunawaySources(): RunawaySource[] {

@@ -38,12 +38,13 @@ import {
   clamp,
   DaylightShavings,
   get,
+  getStep,
   have,
   maxBy,
 } from "libram";
 import { Resource } from "../resources/lib";
 import { Keys, keyStrategy } from "../tasks/keys";
-import { Modes, Outfit, OutfitSpec, step } from "grimoire-kolmafia";
+import { Modes, Outfit, OutfitSpec } from "grimoire-kolmafia";
 import { atLevel, garboAverageValue, garboValue, haveLoathingLegion } from "../lib";
 import { args } from "../args";
 
@@ -260,7 +261,11 @@ export function equipCharging(
     (itemAmount($item`star`) < 8 || itemAmount($item`line`) < 7) &&
     !have($item`Richard's star key`) &&
     !get("nsTowerDoorKeysUsed").includes("Richard's star key");
-  if (get("camelSpit") < 100 && (need_bowling_balls || need_star_key) && !args.sea) {
+  if (
+    get("camelSpit") < 100 &&
+    (need_bowling_balls || need_star_key) &&
+    myPath() !== $path`11,037 Leagues Under the Sea`
+  ) {
     outfit.equip($familiar`Melodramedary`);
   }
 
@@ -269,7 +274,7 @@ export function equipCharging(
       !have($item`ring of Detect Boring Doors`) ||
       !have($item`Pick-O-Matic lockpicks`)) &&
     keyStrategy.useful(Keys.Dungeon) !== false &&
-    !args.sea
+    myPath() !== $path`11,037 Leagues Under the Sea`
   ) {
     outfit.equip($familiar`Gelatinous Cubeling`);
   }
@@ -613,7 +618,7 @@ export class ElementalPlanner {
     let res = 0;
     if (
       with_black_paint &&
-      (have($effect`Red Door Syndrome`) || (myMeat() >= 1000 && step("questL11Black") >= 2))
+      (have($effect`Red Door Syndrome`) || (myMeat() >= 1000 && getStep("questL11Black") >= 2))
     )
       res += 2;
     for (const option of this.options) {

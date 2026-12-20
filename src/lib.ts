@@ -1,4 +1,4 @@
-import { DelayedMacro, Guards, step } from "grimoire-kolmafia";
+import { DelayedMacro, Guards } from "grimoire-kolmafia";
 import {
   appearanceRates,
   buy,
@@ -7,6 +7,7 @@ import {
   getFuel,
   getIngredients,
   getWorkshed,
+  haveEffect,
   Item,
   itemAmount,
   Location,
@@ -18,6 +19,7 @@ import {
   myLevel,
   myMeat,
   myPrimestat,
+  myTurncount,
   Phylum,
   print,
   retrieveItem,
@@ -36,6 +38,7 @@ import {
   AsdonMartin,
   clamp,
   get,
+  getStep,
   getTodaysHolidayWanderers,
   have,
   Macro,
@@ -43,6 +46,7 @@ import {
   undelay,
 } from "libram";
 import { makeValue, ValueFunctions } from "garbo-lib";
+import { args } from "./args";
 
 export function debug(message: string, color?: string): void {
   if (color) {
@@ -105,7 +109,7 @@ export function tuneSnapper(phylum: Phylum) {
 
 let cachedHaveFlorest: boolean | undefined = undefined;
 export function haveFlorest(): boolean {
-  if (step("questL02Larva") === -1) return false; // we cannot check yet
+  if (getStep("questL02Larva") === -1) return false; // we cannot check yet
   if (cachedHaveFlorest === undefined) {
     const village = visitUrl("forestvillage.php");
     cachedHaveFlorest = village.includes("action=fv_friar");
@@ -212,7 +216,7 @@ export function asdonFualable(amount: number): boolean {
   if (!AsdonMartin.installed()) return false;
   if (
     !have($item`forged identification documents`) &&
-    step("questL11Black") < 4 &&
+    getStep("questL11Black") < 4 &&
     myMeat() < 10000
   )
     return false; // Save early
@@ -229,6 +233,74 @@ export function asdonFualable(amount: number): boolean {
   }
 
   return false;
+}
+
+export function asdonBanishAvailable(): boolean {
+  if (args.debug.lastasdonbumperturn && myTurncount() - args.debug.lastasdonbumperturn > 30)
+    return false;
+  if (!asdonFualable(50)) return false;
+  // The boss bat minions are not banishable, which breaks the tracking
+  const banishes = get("banishedMonsters").split(":");
+  const bumperIndex = banishes
+    .map((string) => string.toLowerCase())
+    .indexOf("spring-loaded front bumper");
+  if (bumperIndex === -1) return true;
+  return myTurncount() - parseInt(banishes[bumperIndex + 1]) > 30;
+}
+
+/**
+ * Drive the Asdon Martin with the given style while preserving reserved fuel
+ * if the tank already holds fuel for an available banish (50) or freekill (100).
+ */
+export function tryDriveAsdon(style: Effect, turns = 1): boolean {
+  if (!AsdonMartin.installed()) return false;
+  if (have(style, turns)) return true;
+
+  const fuelForBuff = 37 * Math.ceil((turns - haveEffect(style)) / 30);
+  const reserve =
+    getFuel() >= 100 && !get("_missileLauncherUsed")
+      ? 100
+      : getFuel() >= 50 && asdonBanishAvailable()
+      ? 50
+      : 0;
+
+  const targetFuel = fuelForBuff + reserve;
+  if (!asdonFualable(targetFuel)) return false;
+  if (reserve > 0 && !AsdonMartin.fillTo(targetFuel)) return false;
+
+  return AsdonMartin.drive(style, turns);
+}
+
+/**
+ * Return how many magical sausages can be eaten right now (already in inventory
+ * plus craftable without dropping below meatBuffer or exceeding 23 made/eaten).
+ */
+export function affordableSausages(meatBuffer: number): number {
+  const remainingDaily = Math.max(0, 23 - get("_sausagesEaten"));
+  if (remainingDaily === 0) return 0;
+
+  const existing = itemAmount($item`magical sausage`);
+  if (existing >= remainingDaily) return remainingDaily;
+
+  const made = get("_sausagesMade");
+  const maxToMake = Math.min(
+    remainingDaily - existing,
+    Math.max(0, 23 - made),
+    itemAmount($item`magical sausage casing`)
+  );
+  const availableMeat = Math.max(0, myMeat() - meatBuffer);
+
+  let affordableToMake = 0;
+  let runningCost = 0;
+  for (let i = 1; i <= maxToMake; i++) {
+    const nextTotal = runningCost + 111 * (made + i);
+    // SausageOMaticRequest buys meat stacks/paste in 10-Meat multiples
+    if (Math.ceil(nextTotal / 10) * 10 > availableMeat) break;
+    runningCost = nextTotal;
+    affordableToMake++;
+  }
+
+  return existing + affordableToMake;
 }
 export function tryPlayApriling(modifier: string): void {
   if (!AprilingBandHelmet.have()) return;
