@@ -42,7 +42,6 @@ import {
   $slot,
   $slots,
   $stat,
-  AsdonMartin,
   ensureEffect,
   freeCrafts,
   get,
@@ -55,7 +54,7 @@ import {
   uneffect,
   unequip,
 } from "libram";
-import { tryDriveAsdon, underStandard } from "../lib";
+import { underStandard } from "../lib";
 import { toTempPref } from "../args";
 
 const aprilShieldEffects = new Map<Effect, Skill>([
